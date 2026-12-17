@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+﻿#!/usr/bin/env bash
 # Build an UNSIGNED iPhoneOS .app/.ipa from main.m (no Xcode project needed).
 set -euxo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
@@ -15,12 +15,12 @@ mkdir -p Payload/israce.app
 # arm64e is what A17 Pro runs; fall back to arm64 if this clang rejects it.
 if ! "$CLANG" -arch arm64e -miphoneos-version-min=26.0 -isysroot "$SDK" \
     -fobjc-arc -fblocks -O2 \
-    -framework UIKit -framework Foundation -framework IOKit -framework CoreFoundation \
+    -framework UIKit -framework Foundation -framework IOKit -framework CoreFoundation -framework CoreGraphics -framework QuartzCore \
     main.m -o Payload/israce.app/israce; then
   echo "arm64e build failed; retrying with arm64"
   "$CLANG" -arch arm64 -miphoneos-version-min=26.0 -isysroot "$SDK" \
     -fobjc-arc -fblocks -O2 \
-    -framework UIKit -framework Foundation -framework IOKit -framework CoreFoundation \
+    -framework UIKit -framework Foundation -framework IOKit -framework CoreFoundation -framework CoreGraphics -framework QuartzCore \
     main.m -o Payload/israce.app/israce
 fi
 
