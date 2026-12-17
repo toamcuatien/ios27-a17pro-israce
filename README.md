@@ -10,7 +10,11 @@ thay vì tmp, thêm Info.plist + build script + GitHub Actions.
 
 ## Nó làm gì
 
-- Mở `IOSurfaceRoot`, gọi selector **17 (0x11, set surface notify)** bằng
+- **v1.1 — oracle P2 (kiểu Tims-Cooked)**: mở connection riêng → register key → `IOServiceClose` → mở
+  8 connection mới, register lại cùng key. Nếu trả `0xE00002C9` (duplicate) ⇒ notify node **sống sót
+  teardown** (không cần trigger, không gây panic). Kết quả ghi `[oracle]` trong `israce.log` +
+  một dòng `oracle` trong `israce.ndjson`.
+- Sau đó chạy trigger Kimi: mở `IOSurfaceRoot`, gọi selector **17 (0x11, set surface notify)** bằng
   `IOConnectCallAsyncMethod` với `reference` + struct 24 B, tạo IOSurface, chạy nhiều
   thread `IOSurfaceLock/Unlock`, rồi **`IOServiceClose`** + `CFRelease(surface)` trong vòng lặp
   (logic harness Kimi: `kWatchdog=26s`, lặp các case shape/variant).

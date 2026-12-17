@@ -496,6 +496,47 @@ static int runCase(int variant, int nsurf, int iter, NSString *key, int shape) {
 }
 
 // ---------------- 主流程 ----------------
+// Tims-Cooked P2-style oracle (does not need a notification trigger):
+//   register key on private connection A -> IOServiceClose(A) -> open new
+//   connections B and register the same key.  A duplicate (0xE00002C9) means a
+//   notify node survived teardown and the new client reused the freed address.
+static void runOracle(void) {
+    int dup = 0, attempts = 0;
+    io_connect_t a = 0;
+    mach_port_t wp = newWakePort();
+    IOSurfaceRef_ s = mkSurface();
+    uint64_t in[3] = { 1, 0, 0 };
+    if (s) in[1] = (uint64_t)pGetID(s);
+    L(@"[oracle] start key=0x%llx", in[1]);
+    if (!s || !wp || openConn(&a) != KERN_SUCCESS) {
+        L(@"[oracle] setup failed");
+        if (s) CFRelease(s);
+        if (wp) dropPort(wp);
+        return;
+    }
+    uint32_t r = (uint32_t)callSel(a, 17, in, 24, 1, wp);
+    L(@"[oracle] A register -> 0x%x %s", r, rcName(r));
+    IOServiceClose(a);
+    usleep(200000);
+    for (int i = 0; i < 8; i++) {
+        io_connect_t b = 0;
+        if (openConn(&b) != KERN_SUCCESS) { L(@"[oracle] open b %d failed", i); break; }
+        attempts++;
+        uint32_t rr = (uint32_t)callSel(b, 17, in, 24, 1, wp);
+        uint32_t rm = (uint32_t)callSel(b, 18, in, 24, 0, wp);
+        if (rr == 0xe00002c9) dup++;
+        L(@"[oracle] iter %d register=0x%x %s remove=0x%x %s",
+          i, rr, rcName(rr), rm, rcName(rm));
+        IOServiceClose(b);
+        usleep(20000);
+    }
+    noteEvent(@"oracle", [NSString stringWithFormat:@",\"dup\":%d,\"attempts\":%d", dup, attempts]);
+    L(@"[oracle] VERDICT stale_node_survived=%s (%d/%d duplicates)",
+      dup ? "YES" : "no", dup, attempts);
+    if (s) CFRelease(s);
+    dropPort(wp);
+}
+
 static void runAll(void) {
     int shape = calibrate();
     gShape = shape;
@@ -625,7 +666,7 @@ static void writeSummary(void) {
                 }
             }
             if (!gSvc) noteEvent(@"abort", @",\"why\":\"no IOSurface service\"");
-            else runAll();
+            else { runOracle(); runAll(); }
         }
         self.label.text = [NSString stringWithFormat:@"ran %d ends %d skip %d shape %d %.1fs",
                            gRan, gEnds, gSkips, gShape, nowSec()];
